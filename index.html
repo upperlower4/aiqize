@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Based Quiz App</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fafafa;
+        }
+        .vibrant-title {
+            background-image: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888, #8a3ab9, #4c68d7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        .quiz-card {
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            padding: 2.5rem;
+        }
+        .option-label {
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+            border: 1px solid #e5e7eb;
+            background-color: #f9fafb;
+            position: relative;
+        }
+        .option-label:hover {
+            background-color: #f3f4f6;
+            border-color: #d1d5db;
+        }
+        .option-label.selected {
+            border-color: #60a5fa;
+            background-color: #eef2ff;
+        }
+        .correct-answer-label {
+            background-color: #dcfce7 !important;
+            border-color: #22c55e !important;
+        }
+        .incorrect-answer-label {
+            background-color: #fee2e2 !important;
+            border-color: #ef4444 !important;
+        }
+        .result-score {
+            background-image: linear-gradient(45deg, #1d4ed8, #2563eb);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: pulse-score 2s infinite;
+        }
+        @keyframes pulse-score {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+        }
+        .icon-container {
+            position: absolute;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        /* Confetti Animation */
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #ffeb3b;
+            opacity: 0;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: fade-out 2s forwards;
+        }
+        @keyframes fade-out {
+            0% { opacity: 1; transform: translateY(0) rotate(0deg); }
+            100% { opacity: 0; transform: translateY(-500px) rotate(720deg); }
+        }
+        /* Fix for long text breaking the layout */
+        .text-wrap-container {
+            word-break: break-word;
+            white-space: normal;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="w-full max-w-2xl quiz-card space-y-8">
+
+            <!-- Quiz Title -->
+            <div class="text-center space-y-2">
+                <h1 class="text-5xl md:text-6xl font-extrabold vibrant-title drop-shadow-md">এআই কুইজ</h1>
+                <p class="text-gray-600 text-lg">আপনার পছন্দের বিষয় লিখে কুইজ তৈরি করুন।</p>
+            </div>
+
+            <!-- Topic & User Info Input Section -->
+            <div id="topic-section" class="space-y-6">
+                <div>
+                    <label for="user-name-input" class="block text-gray-700 font-medium mb-1">আপনার নাম</label>
+                    <input id="user-name-input" type="text" placeholder="আপনার নাম লিখুন" class="w-full px-5 py-4 rounded-xl bg-gray-100 text-gray-800 placeholder-gray-400 border border-gray-300 focus:outline-none focus:ring-4 focus:ring-blue-300 transition-all duration-300 shadow-inner">
+                </div>
+                <!-- Profile picture upload section -->
+                <div class="flex flex-col items-center justify-center">
+                    <label for="profile-pic-input" class="block text-gray-700 font-medium mb-2">প্রোফাইল ছবি আপলোড করুন (ঐচ্ছিক)</label>
+                    <input type="file" id="profile-pic-input" accept="image/*" class="hidden">
+                    <!-- Adjusted size for larger preview -->
+                    <label for="profile-pic-input" id="profile-pic-label" class="cursor-pointer bg-gray-100 border border-gray-300 rounded-full w-40 h-40 flex items-center justify-center overflow-hidden transition-all duration-300 hover:bg-gray-200">
+                        <img id="profile-pic-preview" src="https://placehold.co/160x160/e5e7eb/4b5563?text=ছবি" alt="Profile Picture Preview" class="w-full h-full object-cover">
+                    </label>
+                </div>
+                <div>
+                    <label for="topic-input" class="block text-gray-700 font-medium mb-1">কুইজের বিষয়</label>
+                    <input id="topic-input" type="text" placeholder="যেমন: বাংলাদেশের ইতিহাস, ক্রিকেট, ইত্যাদি" class="w-full px-5 py-4 rounded-xl bg-gray-100 text-gray-800 placeholder-gray-400 border border-gray-300 focus:outline-none focus:ring-4 focus:ring-blue-300 transition-all duration-300 shadow-inner">
+                </div>
+                <button id="generate-quiz-btn" class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-bold text-lg py-4 rounded-xl hover:from-blue-600 hover:to-indigo-700 transition-all duration-300 shadow-lg transform hover:scale-105">
+                    কুইজ তৈরি করুন
+                </button>
+            </div>
+
+            <!-- Loading Indicator -->
+            <div id="loading-spinner" class="hidden flex flex-col justify-center items-center py-10">
+                <div class="animate-spin rounded-full h-16 w-16 border-4 border-blue-500 border-t-transparent"></div>
+                <p class="mt-4 text-xl text-gray-600">প্রশ্ন তৈরি হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...</p>
+            </div>
+
+            <!-- Quiz Questions Section -->
+            <div id="quiz-section" class="hidden space-y-8">
+                <div id="questions-container" class="space-y-6">
+                    <!-- Questions will be dynamically inserted here -->
+                </div>
+                <button id="submit-quiz-btn" class="w-full bg-gradient-to-r from-green-500 to-green-600 text-white font-bold text-lg py-4 rounded-xl hover:from-green-600 hover:to-green-700 transition-all duration-300 shadow-lg transform hover:scale-105">
+                    ফলাফল দেখুন
+                </button>
+            </div>
+
+            <!-- Quiz Results Section -->
+            <div id="results-section" class="hidden text-center space-y-6">
+                <div id="user-info-display" class="flex flex-col items-center space-y-4">
+                    <!-- Adjusted size for larger display -->
+                    <img id="profile-pic-display" src="https://placehold.co/128x128/e5e7eb/4b5563?text=Profile" alt="User Profile Picture" class="w-32 h-32 rounded-full border-4 border-gray-200 object-cover">
+                    <h3 id="user-name-display" class="text-2xl font-bold text-gray-700"></h3>
+                </div>
+                <h2 class="text-3xl font-bold text-gray-700">আপনার স্কোর</h2>
+                <div id="score-display" class="text-8xl font-extrabold result-score">0/0</div>
+                <p id="congrats-message" class="text-xl font-medium text-gray-600"></p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- New button to play more quiz -->
+                    <button id="play-more-btn" class="w-full bg-gradient-to-r from-green-500 to-green-600 text-white font-bold text-lg py-4 rounded-xl hover:from-green-600 hover:to-green-700 transition-all duration-300 shadow-lg transform hover:scale-105">
+                        আরও কুইজ খেলুন
+                    </button>
+                    <button id="play-again-btn" class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-bold text-lg py-4 rounded-xl hover:from-blue-600 hover:to-indigo-700 transition-all duration-300 shadow-lg transform hover:scale-105">
+                        আবার খেলুন
+                    </button>
+                </div>
+            </div>
+
+            <!-- Message Box -->
+            <div id="message-box" class="hidden p-4 rounded-lg text-center font-medium transition-all duration-300"></div>
+        </div>
+    </div>
+
+    <script>
+        // API Key for the Gemini API. Canvas will automatically provide it.
+        const apiKey = "AIzaSyANnzrnUFx5ictLn5NxVK4vZdAaBBBW8Us";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+        const defaultProfilePicUrl = "https://placehold.co/128x128/e5e7eb/4b5563?text=Profile";
+
+        // Get references to all the UI elements
+        const topicInput = document.getElementById('topic-input');
+        const userNameInput = document.getElementById('user-name-input');
+        const profilePicInput = document.getElementById('profile-pic-input');
+        const profilePicPreview = document.getElementById('profile-pic-preview');
+        const generateQuizBtn = document.getElementById('generate-quiz-btn');
+        const submitQuizBtn = document.getElementById('submit-quiz-btn');
+        const playAgainBtn = document.getElementById('play-again-btn');
+        // New play more button
+        const playMoreBtn = document.getElementById('play-more-btn');
+        const topicSection = document.getElementById('topic-section');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const quizSection = document.getElementById('quiz-section');
+        const questionsContainer = document.getElementById('questions-container');
+        const resultsSection = document.getElementById('results-section');
+        const userInfoDisplay = document.getElementById('user-info-display');
+        const profilePicDisplay = document.getElementById('profile-pic-display');
+        const userNameDisplay = document.getElementById('user-name-display');
+        const scoreDisplay = document.getElementById('score-display');
+        const congratsMessage = document.getElementById('congrats-message');
+        const messageBox = document.getElementById('message-box');
+
+        let quizData = [];
+        let uploadedImageUrl = null;
+        let totalScore = 0;
+        let totalQuestions = 0;
+        let currentTopic = '';
+        
+        // Utility function to show a temporary message
+        function showMessage(text, isError = false) {
+            messageBox.textContent = text;
+            messageBox.className = isError
+                ? 'block p-4 rounded-lg text-center font-medium bg-red-100 text-red-700 transition-all duration-300'
+                : 'block p-4 rounded-lg text-center font-medium bg-green-100 text-green-700 transition-all duration-300';
+            messageBox.classList.remove('hidden');
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Utility function to handle API calls with exponential backoff
+        async function retryWithBackoff(apiCall, maxRetries = 5, delay = 1000) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await apiCall();
+                    if (response.ok) {
+                        return await response.json();
+                    } else if (response.status === 429 && i < maxRetries - 1) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2; // Exponential backoff
+                    } else {
+                        throw new Error(`API error: ${response.statusText}`);
+                    }
+                } catch (error) {
+                    if (i === maxRetries - 1) {
+                        throw error;
+                    }
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+        
+        // New function to translate a name to Bengali using the Gemini API
+        async function translateToBangla(name) {
+            // If the name is already in a language other than English (e.g., Bangla), don't translate
+            const isBangla = /[\u0980-\u09FF]/.test(name);
+            if (isBangla || name.trim() === "") {
+                return name;
+            }
+
+            const prompt = `Translate the following English name to Bengali. If the name is already in Bengali, just return the name as is. Do not add any extra text or punctuation. For example, if the input is "Riad", the output should be "রিয়াদ". If the input is "Farid", the output should be "ফরিদ". If the input is "Sanjib", the output should be "সঞ্জীব". If the input is "David", the output should be "ডেভিড".
+            Name to translate: "${name}"`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "text/plain",
+                }
+            };
+            
+            const apiCall = () => fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            try {
+                const result = await retryWithBackoff(apiCall);
+                const translatedText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                return translatedText ? translatedText.trim() : name;
+            } catch (error) {
+                console.error("Error translating name:", error);
+                return name; // Return original name on error
+            }
+        }
+
+        // Function to create and animate confetti
+        function createConfetti() {
+            const confettiCount = 50;
+            for (let i = 0; i < confettiCount; i++) {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti');
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                confetti.style.animationDuration = (Math.random() * 1.5 + 1.5) + 's';
+                document.body.appendChild(confetti);
+
+                setTimeout(() => {
+                    confetti.remove();
+                }, 3000);
+            }
+        }
+
+        // Function to generate the quiz using the Gemini API
+        async function generateQuiz() {
+            const topic = topicInput.value.trim();
+            if (!topic && !currentTopic) {
+                showMessage("অনুগ্রহ করে একটি বিষয় লিখুন।", true);
+                return;
+            }
+            if (topic) {
+                currentTopic = topic;
+            }
+
+            topicSection.classList.add('hidden');
+            resultsSection.classList.add('hidden'); // Hide results section if coming from there
+            loadingSpinner.classList.remove('hidden');
+
+            const prompt = `Generate 5 multiple-choice quiz questions about "${currentTopic}" in Bengali. Each question must have exactly 4 options, and one correct answer. The correct answer must also be included in the options. Keep the questions and options concise to fit well in a mobile UI. The output must be a JSON object structured as follows: an array of objects, where each object contains a "question", an "options" array, and a "correctAnswer" string.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                "question": { "type": "STRING" },
+                                "options": {
+                                    "type": "ARRAY",
+                                    "items": { "type": "STRING" },
+                                    "minItems": 4,
+                                    "maxItems": 4
+                                },
+                                "correctAnswer": { "type": "STRING" }
+                            }
+                        }
+                    }
+                }
+            };
+
+            const apiCall = () => fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            try {
+                const result = await retryWithBackoff(apiCall);
+                
+                const responseText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (responseText) {
+                    try {
+                        const parsedData = JSON.parse(responseText);
+                        if (Array.isArray(parsedData) && parsedData.length > 0) {
+                            quizData = parsedData;
+                            renderQuiz();
+                        } else {
+                            throw new Error("Parsed JSON data is not a valid quiz array.");
+                        }
+                    } catch (parseError) {
+                        console.error("JSON parsing failed:", parseError);
+                        showMessage("প্রশ্ন তৈরিতে সমস্যা হয়েছে। JSON ডেটা ভুল ফরম্যাটে এসেছে।", true);
+                        resetQuiz();
+                    }
+                } else {
+                    throw new Error("API response is empty or malformed.");
+                }
+            } catch (error) {
+                console.error("Error generating quiz:", error);
+                showMessage("প্রশ্ন তৈরিতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।", true);
+                resetQuiz();
+            } finally {
+                loadingSpinner.classList.add('hidden');
+            }
+        }
+
+        // Function to render the questions on the page
+        function renderQuiz() {
+            questionsContainer.innerHTML = '';
+            if (!Array.isArray(quizData) || quizData.length === 0) {
+                console.error("Quiz data is invalid or empty.");
+                showMessage("প্রশ্ন তৈরিতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।", true);
+                resetQuiz();
+                return;
+            }
+
+            quizData.forEach((q, index) => {
+                if (!q.options || !Array.isArray(q.options)) {
+                    console.error("Invalid options data for question:", q);
+                    return;
+                }
+                const questionElement = document.createElement('div');
+                questionElement.classList.add('bg-white', 'p-6', 'rounded-xl', 'shadow-md', 'space-y-4', 'border', 'border-gray-200');
+                
+                questionElement.innerHTML = `
+                    <p class="text-xl font-semibold text-gray-800 text-wrap-container">
+                        ${totalQuestions + index + 1}. ${q.question}
+                    </p>
+                    <div class="options-group space-y-3">
+                        ${q.options.map(option => `
+                            <label class="flex items-center space-x-3 cursor-pointer p-4 rounded-lg option-label">
+                                <input type="radio" name="question-${index}" value="${option}" class="form-radio h-5 w-5 text-blue-600 bg-gray-200 border-gray-300 focus:ring-blue-500">
+                                <span class="text-gray-800 font-medium text-wrap-container">${option}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                `;
+                questionsContainer.appendChild(questionElement);
+            });
+            
+            questionsContainer.querySelectorAll('input[type="radio"]').forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    const parent = e.target.closest('.options-group');
+                    parent.querySelectorAll('.option-label').forEach(label => label.classList.remove('selected'));
+                    e.target.closest('.option-label').classList.add('selected');
+                });
+            });
+
+            quizSection.classList.remove('hidden');
+        }
+
+        // Function to submit the quiz and show results
+        async function submitQuiz() {
+            let currentQuizScore = 0;
+            quizData.forEach((q, index) => {
+                const selectedOption = document.querySelector(`input[name="question-${index}"]:checked`);
+                const options = document.querySelectorAll(`input[name="question-${index}"]`);
+                
+                options.forEach(option => {
+                    const label = option.parentElement;
+                    label.style.pointerEvents = 'none';
+                    label.classList.remove('selected', 'hover:bg-f3f4f6', 'hover:border-93c5fd');
+
+                    if (option.value === q.correctAnswer) {
+                        label.classList.add('correct-answer-label');
+                        label.innerHTML += `<div class="icon-container text-green-600">✔</div>`;
+                    } else if (selectedOption && option.value === selectedOption.value) {
+                        label.classList.add('incorrect-answer-label');
+                        label.innerHTML += `<div class="icon-container text-red-600">✖</div>`;
+                    }
+                });
+
+                if (selectedOption && selectedOption.value === q.correctAnswer) {
+                    currentQuizScore++;
+                }
+            });
+
+            // Update cumulative score and total questions
+            totalScore += currentQuizScore;
+            totalQuestions += quizData.length;
+
+            // Display user info, using the uploaded image URL or a default one
+            const userName = userNameInput.value.trim();
+            const translatedName = await translateToBangla(userName) || "Guest";
+            profilePicDisplay.src = uploadedImageUrl || defaultProfilePicUrl;
+            profilePicDisplay.onerror = () => { profilePicDisplay.src = defaultProfilePicUrl; };
+            userNameDisplay.textContent = translatedName;
+
+            scoreDisplay.textContent = `${totalScore}/${totalQuestions}`;
+            
+            if (totalScore === totalQuestions) {
+                congratsMessage.textContent = "অসাধারণ! আপনি সব উত্তর সঠিক দিয়েছেন। �";
+                createConfetti();
+            } else if (totalScore > totalQuestions / 2) {
+                congratsMessage.textContent = "ভালো হয়েছে! আপনি বেশিরভাগ প্রশ্নের সঠিক উত্তর দিয়েছেন। 🥳";
+            } else {
+                congratsMessage.textContent = "আপনি চেষ্টা করেছেন, আরো ভালো করার সুযোগ আছে। 🤔";
+            }
+            
+            quizSection.classList.add('hidden');
+            resultsSection.classList.remove('hidden');
+        }
+
+        // Function to reset the quiz
+        function resetQuiz() {
+            topicInput.value = '';
+            userNameInput.value = '';
+            profilePicInput.value = '';
+            profilePicPreview.src = "https://placehold.co/160x160/e5e7eb/4b5563?text=ছবি";
+            uploadedImageUrl = null;
+            quizData = [];
+            totalScore = 0;
+            totalQuestions = 0;
+            currentTopic = '';
+            questionsContainer.innerHTML = '';
+            topicSection.classList.remove('hidden');
+            quizSection.classList.add('hidden');
+            resultsSection.classList.add('hidden');
+        }
+
+        // New event listener for file input to show image preview
+        profilePicInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    profilePicPreview.src = event.target.result;
+                    uploadedImageUrl = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Event listeners
+        generateQuizBtn.addEventListener('click', generateQuiz);
+        submitQuizBtn.addEventListener('click', submitQuiz);
+        playMoreBtn.addEventListener('click', generateQuiz);
+        playAgainBtn.addEventListener('click', resetQuiz);
+    </script>
+</body>
+</html>
+�
